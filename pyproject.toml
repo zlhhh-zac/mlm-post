@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mlm-post-chartqa"
+version = "0.2.0"
+description = "Counterfactual ChartQA data preparation and post-training experiments"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.24", "Pillow>=10.1", "matplotlib>=3.10,<3.12", "scipy>=1.15,<2", "pyarrow>=19"]
+
+[project.scripts]
+chartqa-data = "chartqa.data.counterfactual:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
