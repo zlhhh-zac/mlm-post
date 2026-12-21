@@ -1,0 +1,12 @@
+model: qwen25_vl_3b
+dataset: chartqa_v2
+training: sft
+gpus: 2
+min_free_mib: 24000
+stop: 3
+override:
+  max_steps: 3
+  save_steps: 1
+  eval_strategy: 'no'
+  load_best_model_at_end: false
+min_disk_mib: 1024

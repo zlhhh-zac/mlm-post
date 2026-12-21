@@ -1,0 +1,27 @@
+splits:
+  A:
+    root: data/chartqa-benchmarks/chartqa
+    inputs: experiments/chartqa-v2-phase7-20261205-203455/input-bindings/A-structured.jsonl
+    gold: data/chartqa-benchmarks/chartqa/cases.jsonl
+    images: experiments/chartqa-v2-phase7-20261205-203455/input-bindings/A-images.jsonl
+  C:
+    root: data/chartqa-benchmarks/chartqapro
+    inputs: experiments/chartqa-v2-phase7-20261205-203455/input-bindings/C-structured.jsonl
+    gold: data/chartqa-benchmarks/chartqapro/cases.jsonl
+    images: experiments/chartqa-v2-phase7-20261205-203455/input-bindings/C-images.jsonl
+  B:
+    root: data/chartqa-cf-v2/data
+    inputs: data/chartqa-cf-v2/data/test_b_fresh_inputs.jsonl
+    gold: data/chartqa-cf-v2/data/test_b_fresh_master.jsonl
+    images: experiments/chartqa-v2-phase7-20261205-203455/input-bindings/B-images.jsonl
+  dev:
+    root: data/chartqa-cf-v2/data
+    inputs: data/chartqa-cf-v2/dev_inputs.jsonl
+    gold: data/chartqa-cf-v2/data/dev_master.jsonl
+grading:
+  author_scorer:
+    path: upstream/ChartQAPro/evaluate_predictions.py
+    sha256: fe21d33f076a394765935b6231c2b918c321d4d197d618374ab2ab6b2cc96a71
+  anls_wheel:
+    path: .cache/v3/vendor/anls-0.0.2-py3-none-any.whl
+    sha256: f6273fc31188784cd3f6ac083412f70be095ab531847580a88245ee836abe811

@@ -14,8 +14,12 @@ CHARTQA_DATA_DIR selects a built dataset (default: data/chartqa-cf-pilot).
 CHARTQA_EXPERIMENT selects E1/E2/E3 for SFT or E4/E5/E6 for GRPO.
 CHARTQA_GRPO_DIR overrides the GRPO selection directory.
 CHARTQA_SAVE_STEPS sets the checkpoint interval (default: the full step budget).
+CHARTQA_EVAL_STEPS sets the validation interval (default: the full step budget).
+CHARTQA_SFT_SELECT_BEST=true evaluates and saves at the same interval and selects by validation loss.
+CHARTQA_OUTPUT_DIR sets a new, explicit checkpoint directory.
+CHARTQA_LOG_FILE sets a new log file (default: run.log in the checkpoint directory).
 CHARTQA_SEED sets the training and data seed (default: 42).
-CHARTQA_RESUME_FROM_CHECKPOINT resumes a GRPO run with optimizer and scheduler state.
+CHARTQA_RESUME_FROM_CHECKPOINT restores optimizer and scheduler state.
 MASTER_PORT can select another single-node rendezvous port.
 EOF
 }
@@ -83,24 +87,35 @@ max_steps=${CHARTQA_MAX_STEPS:-$default_steps}
 save_steps=${CHARTQA_SAVE_STEPS:-$max_steps}
 [[ "$save_steps" =~ ^[1-9][0-9]*$ ]] && (( save_steps <= max_steps )) \
     || fail 'CHARTQA_SAVE_STEPS must be a positive integer within the training step budget.'
+eval_steps=${CHARTQA_EVAL_STEPS:-$max_steps}
+[[ "$eval_steps" =~ ^[1-9][0-9]*$ ]] && (( eval_steps <= max_steps )) \
+    || fail 'CHARTQA_EVAL_STEPS must be a positive integer within the training step budget.'
+selection_args=()
+if [[ "$stage" == sft && "${CHARTQA_SFT_SELECT_BEST:-false}" == true ]]; then
+    (( save_steps == eval_steps && max_steps % save_steps == 0 )) \
+        || fail 'Validation and checkpoint intervals must match and divide the SFT step budget.'
+    selection_args=(--strict true --template qwen2_5_vl --include_num_input_tokens_seen true
+                    --load_best_model_at_end true --metric_for_best_model eval_loss --greater_is_better false)
+fi
 [[ -s "$model/config.json" ]] || fail "Model config missing at $model/config.json. Finish downloading the local 3B model."
 [[ -x "$swift" && -x "$python" ]] || fail "Training environment missing at $root/.venv-train."
 for file in "$train_file" "$dev_file" "$dataset_dir/manifest.json"; do
     [[ -s "$file" ]] || fail "Dataset missing or empty: $file."
 done
+policy_args=()
 if [[ "$stage" == grpo ]]; then
     [[ -s "$sft_checkpoint/adapter_config.json" && -s "$sft_checkpoint/adapter_model.safetensors" ]] \
         || fail "Expected a saved SFT LoRA adapter at $sft_checkpoint."
     sft_checkpoint=$(cd "$sft_checkpoint" && pwd)
     policy_args=(--adapters "$sft_checkpoint")
-    if [[ -n "${CHARTQA_RESUME_FROM_CHECKPOINT:-}" ]]; then
-        resume_checkpoint=$CHARTQA_RESUME_FROM_CHECKPOINT
-        for file in adapter_config.json adapter_model.safetensors trainer_state.json optimizer.pt scheduler.pt; do
-            [[ -s "$resume_checkpoint/$file" ]] || fail "Incomplete GRPO training state: $resume_checkpoint/$file"
-        done
-        resume_checkpoint=$(cd "$resume_checkpoint" && pwd)
-        policy_args=(--resume_from_checkpoint "$resume_checkpoint")
-    fi
+fi
+if [[ -n "${CHARTQA_RESUME_FROM_CHECKPOINT:-}" ]]; then
+    resume_checkpoint=$CHARTQA_RESUME_FROM_CHECKPOINT
+    for file in adapter_config.json adapter_model.safetensors trainer_state.json optimizer.pt scheduler.pt; do
+        [[ -s "$resume_checkpoint/$file" ]] || fail "Incomplete training state: $resume_checkpoint/$file"
+    done
+    resume_checkpoint=$(cd "$resume_checkpoint" && pwd)
+    policy_args=(--resume_from_checkpoint "$resume_checkpoint")
 fi
 
 export CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES-0,1,2,3}
@@ -126,7 +141,14 @@ if torch.cuda.device_count() != int(sys.argv[1]) or not torch.cuda.is_bf16_suppo
 PY
 
 mkdir -p "$root/outputs"
-output=$(mktemp -d "$root/outputs/chartqa-posttrain-${stage}-XXXXXX")
+if [[ -n "${CHARTQA_OUTPUT_DIR:-}" ]]; then
+    mkdir -- "$CHARTQA_OUTPUT_DIR" || fail "Cannot create a new output directory: $CHARTQA_OUTPUT_DIR"
+    output=$(cd "$CHARTQA_OUTPUT_DIR" && pwd)
+else
+    output=$(mktemp -d "$root/outputs/chartqa-posttrain-${stage}-XXXXXX")
+fi
+log_file=${CHARTQA_LOG_FILE:-"$output/run.log"}
+[[ "$log_file" == /* && ! -e "$log_file" ]] || fail "Expected a new absolute log path: $log_file"
 printf 'ChartQA %s run directory: %s\n' "$stage" "$output"
 cd "$dataset_dir"
 common=(
@@ -154,7 +176,7 @@ common=(
     --save_only_model false
     --save_safetensors true
     --eval_strategy steps
-    --eval_steps "$max_steps"
+    --eval_steps "$eval_steps"
     --logging_steps 1
     --disable_tqdm true
     --dataloader_num_workers 0
@@ -164,13 +186,13 @@ common=(
 )
 
 if [[ "$stage" == sft ]]; then
-    "$swift" sft "${common[@]}" \
+    "$swift" sft "${common[@]}" "${policy_args[@]}" "${selection_args[@]}" \
         --learning_rate 1e-4 \
         --gradient_accumulation_steps "$sft_accumulation" \
         --lora_rank 8 \
         --lora_alpha 16 \
         --target_modules all-linear \
-        2>&1 | tee "$output/run.log"
+        2>&1 | tee "$log_file"
 else
     # The generation batch is world_size * gradient_accumulation_steps.
     # Keep it a multiple of eight so each prompt has a complete reward group.
@@ -198,7 +220,7 @@ else
         --temperature 0.9 \
         --top_p 0.9 \
         --log_completions true \
-        2>&1 | tee "$output/run.log"
+        2>&1 | tee "$log_file"
 fi
 
 checkpoint="$output/checkpoint-$max_steps"

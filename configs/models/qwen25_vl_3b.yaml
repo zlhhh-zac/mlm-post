@@ -1,0 +1,6 @@
+base: /data/models/Qwen/Qwen2.5-VL-3B-Instruct
+max_pixels: 401408
+visual_tokens: 512
+adapters:
+  H3: experiments/chartqa-v2-phase5-20261204-225847/runs/H3/checkpoints/checkpoint-750
+  GRPO: experiments/chartqa-v2-phase6-20261205-164237/pilot-train/checkpoints/checkpoint-50

@@ -1,0 +1,12 @@
+model: qwen25_vl_3b
+dataset: chartqa_v2
+training: grpo
+gpus: 2
+min_free_mib: 32000
+rewards: chartqa_v2
+adapter: H3
+track: smoke
+override:
+  max_steps: 3
+  save_steps: 3
+min_disk_mib: 1024

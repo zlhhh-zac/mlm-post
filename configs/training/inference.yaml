@@ -1,0 +1,11 @@
+backend: transformers
+batch_size: 16
+max_length: 2560
+template: chartqa_qwen2_5_vl
+seed: 42
+sampling:
+  n: 1
+  temperature: 0.0
+  top_p: 1.0
+  max_tokens: 192
+gpu_memory_utilization: 0.32

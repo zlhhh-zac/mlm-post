@@ -15,3 +15,10 @@ dist/
 *.egg-info/
 .env
 .env.local
+
+/experiments/
+/chartqa-cf-v2-repair/
+/.acl-reports/
+*.safetensors
+*.pt
+*.bin

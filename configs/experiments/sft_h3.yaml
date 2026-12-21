@@ -1,0 +1,6 @@
+model: qwen25_vl_3b
+dataset: chartqa_v2
+training: sft
+gpus: 2
+min_free_mib: 24000
+min_disk_mib: 2048

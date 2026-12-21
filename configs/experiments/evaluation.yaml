@@ -1,0 +1,8 @@
+model: qwen25_vl_3b
+dataset: benchmarks
+training: inference
+gpus: 1
+min_free_mib: 31000
+adapter: H3
+split: dev
+limit: 100

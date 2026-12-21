@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ChartQA 图表问答</title>
+  <style>
+    :root { color-scheme: light; --ink: #172d30; --muted: #4d6467; --brand: #006860; --pale: #ecf5f2; --line: #ceddd9; --card: #fff; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f1f7f5; color: var(--ink); font-family: ui-sans-serif, 'Microsoft YaHei', system-ui, sans-serif; line-height: 1.55; }
+    main { max-width: 1160px; margin: auto; padding: 46px 25px 54px; }
+    h1 { margin: 0; font-size: clamp(30px, 4.4vw, 47px); letter-spacing: -.025em; }
+    header p { margin: 6px 0 26px; color: var(--muted); }
+    .layout { display: grid; grid-template-columns: minmax(290px, 1fr) minmax(320px, 1.08fr); align-items: start; gap: 22px; }
+    .surface { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px; box-shadow: 0 10px 26px #163c2e08; }
+    label, h2, h3 { font-weight: 650; }
+    label { display: block; margin-bottom: 6px; }
+    input, select, textarea, button { font: inherit; }
+    input[type=file] { width: 100%; padding: 9px; background: var(--pale); border: 1px dashed #7b9f98; border-radius: 9px; }
+    input::file-selector-button { background: white; border: 1px solid #99b1ac; border-radius: 6px; padding: 5px 10px; margin-right: 8px; color: var(--ink); }
+    textarea, select { display: block; width: 100%; border: 1px solid #a6bcb7; border-radius: 9px; padding: 10px; color: var(--ink); background: #fff; }
+    textarea { resize: vertical; min-height: 105px; }
+    textarea:focus, select:focus, input:focus, button:focus-visible, summary:focus-visible { outline: 3px solid #59baa7; outline-offset: 2px; }
+    .field { margin-top: 18px; }
+    .preview { margin-top: 12px; object-fit: contain; max-height: 250px; width: 100%; border: 1px solid var(--line); border-radius: 9px; background: #fff; }
+    .toggle { display: flex; align-items: center; gap: 9px; font-weight: 550; }
+    .toggle input { accent-color: var(--brand); width: 18px; height: 18px; }
+    button { width: 100%; margin-top: 12px; border: 0; border-radius: 9px; padding: 11px 14px; background: var(--brand); color: white; font-weight: 700; cursor: pointer; }
+    button[disabled] { cursor: wait; opacity: .68; }
+    h2 { margin: 0 0 9px; font-size: 22px; }
+    h3 { margin: 17px 0 7px; font-size: 15px; }
+    .result-answer { font-size: 23px; font-weight: 700; word-break: break-word; }
+    .small, #status { color: var(--muted); font-size: 14px; }
+    #status { min-height: 1.55em; margin: 10px 0 0; }
+    #status[data-error=true] { color: #9b2423; }
+    .readout { padding: 10px 13px; border-radius: 9px; background: var(--pale); overflow-wrap: anywhere; }
+    pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 14px ui-monospace, Consolas, monospace; }
+    dl { display: grid; grid-template-columns: 1fr auto; margin: 0; gap: 6px 12px; }
+    dd { margin: 0; font-family: ui-monospace, monospace; }
+    dt { min-width: 0; overflow-wrap: anywhere; }
+    details { margin-top: 17px; }
+    summary { cursor: pointer; color: var(--brand); }
+    [hidden] { display: none !important; }
+    @media (max-width: 750px) { main { padding: 28px 14px 35px; } .layout { grid-template-columns: 1fr; } .surface { padding: 17px; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>ChartQA 图表问答</h1>
+    <p>上传图表并提问。可打开 T1，查看同一次生成的公式经确定性执行后的答案。</p>
+  </header>
+  <div class="layout">
+    <form class="surface" id="ask">
+      <label for="image">图表图片</label>
+      <input type="file" id="image" accept="image/png,image/jpeg,image/webp" required>
+      <img id="preview" class="preview" alt="上传图表预览" hidden>
+      <div class="field">
+        <label for="question">问题</label>
+        <textarea id="question" maxlength="1200" placeholder="例如：2023 年与 2024 年的销售额相差多少？" required></textarea>
+      </div>
+      <div class="field">
+        <label for="model">模型</label>
+        <select id="model"><option value="H3">H3 Step 750</option><option value="GRPO">GRPO Step 50</option></select>
+      </div>
+      <label class="field toggle"><input id="tool" type="checkbox" checked>开启 T1 公式执行</label>
+      <button id="submit" type="submit">运行问答</button>
+      <p id="status" role="status" aria-live="polite"></p>
+    </form>
+    <section class="surface" aria-labelledby="result-title" aria-live="polite">
+      <h2 id="result-title">回答</h2>
+      <p class="small" id="empty">上传图片并运行，查看模型输出和工具状态。</p>
+      <div id="result" hidden>
+        <div id="answer" class="result-answer"></div>
+        <div class="small" id="timing"></div>
+        <h3>模型原始答案</h3><div class="readout" id="raw-answer"></div>
+        <h3>模型提取的证据</h3><div class="readout" id="evidence"></div>
+        <h3>模型生成的公式</h3><pre class="readout" id="formula"></pre>
+        <h3>T1 执行状态</h3><div class="readout" id="tool-output"></div>
+        <details><summary>查看模型生成原文</summary><pre id="raw" class="readout"></pre></details>
+      </div>
+    </section>
+  </div>
+</main>
+<script>
+  const el = id => document.getElementById(id);
+  let previewUrl;
+  el('image').addEventListener('change', () => {
+    const file = el('image').files[0];
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    el('preview').hidden = !file;
+    if (file) el('preview').src = previewUrl = URL.createObjectURL(file);
+  });
+  const readBase64 = file => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(',')[1]);
+    reader.onerror = () => reject(new Error('图片读取失败'));
+    reader.readAsDataURL(file);
+  });
+  const messages = {
+    success: '执行成功', no_arithmetic: '无需算术', disabled: '工具已关闭',
+    parse_failure: '解析失败，保留模型答案', evidence_failure: '证据字段无效，保留模型答案',
+    precision_failure: '精度规则不足，保留模型答案', execution_failure: '执行失败，保留模型答案',
+    result_failure: '结果校验失败，保留模型答案'
+  };
+  function show(data) {
+    const out = data.model_output;
+    const tool = data.tool;
+    el('answer').textContent = data.final_answer || '未提取到最终答案';
+    el('raw-answer').textContent = out.answer || '未提取到答案';
+    el('formula').textContent = out.calculation || '未提取到计算字段';
+    el('raw').textContent = data.raw_completion;
+    const evidence = el('evidence');
+    evidence.replaceChildren();
+    if (!out.evidence) evidence.textContent = '未提取到合法证据';
+    else {
+      const list = document.createElement('dl');
+      for (const [key, value] of Object.entries(out.evidence)) {
+        const term = document.createElement('dt');
+        const number = document.createElement('dd');
+        term.textContent = key;
+        number.textContent = value;
+        list.append(term, number);
+      }
+      evidence.append(list);
+    }
+    const state = tool.unsupported_expression_diagnostic ? '存在不支持的运算，保留模型答案' : messages[tool.status] || tool.status;
+    const verb = tool.display_result ? ' · ' + tool.display_result : '';
+    const units = tool.unit_diagnostic === 'explicit_model_unit_omitted' ? ' · 结果未带模型原有单位' :
+      tool.unit_diagnostic === 'unit_not_explicit_in_expression' ? ' · 原公式单位不明确' : '';
+    el('tool-output').textContent = state + verb + units;
+    el('timing').textContent = `生成 ${data.timing.generation_seconds.toFixed(2)} 秒 · ${data.tokens.completion} 个输出 token`;
+    el('empty').hidden = true;
+    el('result').hidden = false;
+  }
+  el('ask').addEventListener('submit', async event => {
+    event.preventDefault();
+    const file = el('image').files[0];
+    const status = el('status');
+    if (!file || file.size > 8 * 2 ** 20) {
+      status.textContent = '请选择小于 8 MiB 的图片';
+      status.dataset.error = 'true';
+      return;
+    }
+    el('submit').disabled = true;
+    status.dataset.error = 'false';
+    status.textContent = '正在生成，首次加载或切换模型需要额外时间';
+    try {
+      const payload = {image_base64: await readBase64(file), question: el('question').value, model: el('model').value, tool: el('tool').checked};
+      const response = await fetch('/api/predict', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)});
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || '请求失败');
+      show(result);
+      status.textContent = '问答已完成';
+    } catch (error) {
+      status.textContent = error.message;
+      status.dataset.error = 'true';
+    } finally {
+      el('submit').disabled = false;
+    }
+  });
+</script>
+</body>
+</html>

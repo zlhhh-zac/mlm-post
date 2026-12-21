@@ -1,0 +1,53 @@
+token_map: experiments/chartqa-v2-phase5-20261204-225847/weighted_token_map.json
+stop: 750
+loss: standard
+swift:
+  check_model: false
+  tuner_type: lora
+  torch_dtype: bfloat16
+  attn_impl: sdpa
+  freeze_vit: true
+  freeze_aligner: true
+  gradient_checkpointing: true
+  vit_gradient_checkpointing: false
+  ddp_find_unused_parameters: false
+  add_version: false
+  max_length: 2560
+  truncation_strategy: delete
+  per_device_train_batch_size: 1
+  per_device_eval_batch_size: 1
+  max_steps: 1000
+  save_strategy: steps
+  save_steps: 250
+  save_only_model: false
+  save_safetensors: true
+  eval_strategy: steps
+  eval_steps: 250
+  logging_steps: 1
+  disable_tqdm: true
+  dataloader_num_workers: 0
+  report_to: none
+  seed: 42
+  data_seed: 42
+  strict: true
+  template: qwen2_5_vl
+  include_num_input_tokens_seen: true
+  load_best_model_at_end: true
+  metric_for_best_model: eval_loss
+  greater_is_better: false
+  learning_rate: 0.0002
+  gradient_accumulation_steps: 4
+  lora_rank: 8
+  lora_alpha: 16
+  target_modules: all-linear
+  lora_dropout: 0.05
+  optim: adamw_torch_fused
+  lr_scheduler_type: cosine
+  warmup_steps: 0
+  warmup_ratio: 0.0
+  weight_decay: 0.1
+  adam_beta1: 0.9
+  adam_beta2: 0.95
+  adam_epsilon: 1.0e-08
+  max_grad_norm: 1.0
+  loss_scale: default

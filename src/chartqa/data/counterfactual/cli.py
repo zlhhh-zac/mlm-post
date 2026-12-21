@@ -61,6 +61,8 @@ def main():
     infer.add_argument("--shard", type=int, default=0)
     infer.add_argument("--shards", type=int, default=1)
     infer.add_argument("--batch-size", type=int, default=4)
+    infer.add_argument("--engine-batch-size", type=int, default=1,
+                       help="Number of requests decoded together by the Transformers engine")
 
     for name, description in (
         ("score-pairs", "Score the independent counterfactual test"),
@@ -127,7 +129,7 @@ def main():
         from chartqa.training.chart_policy import infer
 
         result = infer(args.inputs, args.image_root, args.model, args.adapter, args.output, args.mode,
-                       args.seed, args.shard, args.shards, args.batch_size)
+                       args.seed, args.shard, args.shards, args.batch_size, args.engine_batch_size)
     elif args.command in {"score-pairs", "score-chartqa", "export-chartqapro-predictions"}:
         from chartqa.data.chart_records import json_file
         from chartqa.evaluation.chart_benchmarks import chartqapro_predictions, score_chartqa

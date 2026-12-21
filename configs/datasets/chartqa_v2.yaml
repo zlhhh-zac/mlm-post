@@ -1,0 +1,8 @@
+root: data/chartqa-cf-v2/data
+train: v2-s2/sft_train.jsonl
+dev: sft_dev.jsonl
+rows:
+- 8000
+- 600
+vision: 504
+grpo_root: experiments/chartqa-v2-phase6-20261205-164237
