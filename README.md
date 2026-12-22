@@ -1,5 +1,9 @@
 # ChartQA V3
 
+[V3 正式复现、工具泛化与多轮 GRPO 实验报告](docs/v3-reproduction.md)
+
+部署新权重时，在 node45 项目根目录执行 `source scripts/env.sh`，再运行 `python -m apps.api.main --config configs/experiments/reproduced.yaml`。网页默认使用自适应计算器。多轮 GRPO 策略有独立的单图入口，见报告。历史配置仍可用于对照。
+
 用图表回答问题。ms-swift 训练 LoRA，Transformers 和 vLLM 负责推理，FastAPI 提供本机网页与接口。训练环境继续使用 PyTorch 2.10、Transformers 4.57.6 和 ms-swift 4.6.1。没有引入 verl。
 
 ## 从这里开始

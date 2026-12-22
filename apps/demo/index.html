@@ -48,7 +48,7 @@
 <main>
   <header>
     <h1>ChartQA 图表问答</h1>
-    <p>上传图表并提问。可打开 T1，查看同一次生成的公式经确定性执行后的答案。</p>
+    <p>上传图表并提问。自适应模式会检查问题、证据和公式，再决定是否用计算结果替换模型答案。</p>
   </header>
   <div class="layout">
     <form class="surface" id="ask">
@@ -63,7 +63,9 @@
         <label for="model">模型</label>
         <select id="model"><option value="H3">H3 Step 750</option><option value="GRPO">GRPO Step 50</option></select>
       </div>
-      <label class="field toggle"><input id="tool" type="checkbox" checked>开启 T1 公式执行</label>
+      <label class="field">计算器
+        <select id="tool"><option value="adaptive">自适应</option><option value="verified">自适应与顺序核验</option><option value="on">T1 公式执行</option><option value="off">关闭</option></select>
+      </label>
       <button id="submit" type="submit">运行问答</button>
       <p id="status" role="status" aria-live="polite"></p>
     </form>
@@ -76,7 +78,7 @@
         <h3>模型原始答案</h3><div class="readout" id="raw-answer"></div>
         <h3>模型提取的证据</h3><div class="readout" id="evidence"></div>
         <h3>模型生成的公式</h3><pre class="readout" id="formula"></pre>
-        <h3>T1 执行状态</h3><div class="readout" id="tool-output"></div>
+        <h3>计算器执行状态</h3><div class="readout" id="tool-output"></div>
         <details><summary>查看模型生成原文</summary><pre id="raw" class="readout"></pre></details>
       </div>
     </section>
@@ -98,6 +100,7 @@
     reader.readAsDataURL(file);
   });
   const messages = {
+    abstain: '保留模型答案',
     success: '执行成功', no_arithmetic: '无需算术', disabled: '工具已关闭',
     parse_failure: '解析失败，保留模型答案', evidence_failure: '证据字段无效，保留模型答案',
     precision_failure: '精度规则不足，保留模型答案', execution_failure: '执行失败，保留模型答案',
@@ -128,7 +131,10 @@
     const verb = tool.display_result ? ' · ' + tool.display_result : '';
     const units = tool.unit_diagnostic === 'explicit_model_unit_omitted' ? ' · 结果未带模型原有单位' :
       tool.unit_diagnostic === 'unit_not_explicit_in_expression' ? ' · 原公式单位不明确' : '';
-    el('tool-output').textContent = state + verb + units;
+    const reasons = {non_scalar_or_unit:'答案含单位或不是单个数值', intermediate_or_unit:'公式结果与最终答案不一致或含单位',
+      non_numeric_intent:'可能需要比较或选择标签', operation_uncertain:'问题与运算类型不匹配',
+      unbound_operand:'操作数缺少证据', invalid_expression:'公式无效', mean_denominator:'均值分母与证据数量不符'};
+    el('tool-output').textContent = (tool.decision === 'verify_order' ? '已核对证据顺序' : state) + verb + units + (tool.status === 'abstain' ? ' · ' + (reasons[tool.decision] || '证据或格式不完整') : '');
     el('timing').textContent = `生成 ${data.timing.generation_seconds.toFixed(2)} 秒 · ${data.tokens.completion} 个输出 token`;
     el('empty').hidden = true;
     el('result').hidden = false;
@@ -146,7 +152,8 @@
     status.dataset.error = 'false';
     status.textContent = '正在生成，首次加载或切换模型需要额外时间';
     try {
-      const payload = {image_base64: await readBase64(file), question: el('question').value, model: el('model').value, tool: el('tool').checked};
+      const mode = el('tool').value;
+      const payload = {image_base64: await readBase64(file), question: el('question').value, model: el('model').value, tool: ['adaptive', 'verified'].includes(mode) ? mode : mode === 'on'};
       const response = await fetch('/api/predict', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)});
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || '请求失败');

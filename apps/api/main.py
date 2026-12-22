@@ -21,6 +21,8 @@ from chartqa.infrastructure.artifacts import sha
 from chartqa.infrastructure.runtime import ROOT, environment, resolve, select
 from chartqa.models.registry import adapter_path
 from chartqa.tools.router import parsed, tool_outcome
+from chartqa.tools.adaptive import adaptive_outcome
+from chartqa.tools.verify_order import verified_outcome
 
 
 MAX_UPLOAD = 8 * 2**20
@@ -63,7 +65,7 @@ def create_app(cfg):
 
     def predict(image_base64, question, model, tool):
         nonlocal engine
-        if not isinstance(model, str) or model not in paths or type(tool) is not bool:
+        if not isinstance(model, str) or model not in paths or (type(tool) is not bool and tool not in ("adaptive", "verified")):
             raise ValueError("请选择模型和计算器开关")
         if not isinstance(question, str) or not 0 < len(question.strip()) <= 1200:
             raise ValueError("问题长度须为 1 至 1200 字")
@@ -88,7 +90,8 @@ def create_app(cfg):
                 import torch
                 vram = dict(allocated_bytes=torch.cuda.max_memory_allocated(), reserved_bytes=torch.cuda.max_memory_reserved())
         raw = result.pop("completion")
-        outcome = tool_outcome(raw, question) if tool else dict(status="disabled", completion=raw, latency_ms=0)
+        router = {"adaptive": adaptive_outcome, "verified": verified_outcome}.get(tool, tool_outcome)
+        outcome = router(raw, question) if tool else dict(status="disabled", completion=raw, latency_ms=0)
         return dict(model=model, adapter_sha256=hashes[model], raw_completion=raw, model_output=parsed(raw),
                     tool=outcome, final_answer=parsed(outcome["completion"])["answer"], vram=vram, **result,
                     timing=dict(image_seconds=loaded-start, model_load_seconds=begin-loaded,
