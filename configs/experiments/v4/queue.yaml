@@ -1,0 +1,61 @@
+# ChartQA V4 queue settings (scripts/v4_queue.py). Owned by the v4 queue agent.
+# Teachers and the E0/E1 references are evaluated by a separate owner: this queue
+# schedules only the six distillation groups E2-E7.
+root: /data/models2/mlm-post
+out_root: experiments/v4
+
+shared:
+  train: experiments/v4/shared/train.jsonl
+  smoke: experiments/v4/shared/smoke32.jsonl
+  smoke_samples: 32
+
+# Every stage restarts from this frozen adapter; no stage inherits another.
+student:
+  init: experiments/v3/sft_h3-a515c516aff0/checkpoints/checkpoint-750
+  model: qwen25_vl_3b_reproduced
+
+groups: [E2, E3, E4, E5, E6, E7]
+
+stages:
+  smoke10:
+    steps: 10
+    data: smoke
+    min_free_mib: 40000
+    evals: [dev128]
+    label: "10 updates x 16 draws over the shared first 32 rows"
+  short100:
+    steps: 100
+    data: train
+    min_free_mib: 40000
+    evals: [dev128]
+    label: "100 updates on the full training manifest"
+  full:
+    steps: -1
+    data: train
+    min_free_mib: 40000
+    evals: [dev128, A, B, C]
+    label: "one epoch on the full training manifest"
+
+eval:
+  config: configs/experiments/v4/eval.yaml
+  dev_limit: 128
+  min_free_mib: 31000
+  tags:
+    dev128: {split: dev, limit: 128}
+    A: {split: A, limit: null}
+    B: {split: B, limit: null}
+    C: {split: C, limit: null}
+
+gpu:
+  # Hardware indices, resolved to UUIDs at run time; 2 and 5 are reserved.
+  exclude_indices: [2, 5]
+  exclude_uuids: []
+  margin_mib: 4096
+  max_utilization: 95
+  single_job_per_device: true
+
+queue:
+  max_parallel: 5
+  max_attempts: 2
+  poll_seconds: 10
+  min_disk_gib: 6

@@ -1,0 +1,11 @@
+# Single evaluation entry for every V4 stage: the queue passes --adapter, --split
+# and --limit so A/B/C and dev stay on one code path and one config.
+model: qwen25_vl_3b_reproduced
+dataset: benchmarks
+training: inference
+gpus: 1
+min_free_mib: 31000
+min_disk_mib: 2048
+adapter: H3
+split: dev
+limit: 128

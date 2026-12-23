@@ -1,0 +1,83 @@
+# ChartQA V4 experiment registry: what each group is, not how it is launched.
+# The queue only schedules the six distillation groups; E0 and E1 are the frozen
+# references (3B H3 SFT and the original GRPO run) and are re-evaluated, not retrained.
+groups:
+  E0:
+    name: "3B H3 SFT"
+    role: baseline
+    student: h3
+    teacher: none
+    student_privileged: false
+    teacher_privileged: false
+    note: "frozen SFT reference, checkpoint-750"
+  E1:
+    name: "original GRPO"
+    role: baseline
+    student: h3
+    teacher: none
+    student_privileged: false
+    teacher_privileged: false
+    note: "frozen GRPO reference, checkpoint-50"
+  E2:
+    name: "frozen 7B plain image-text"
+    role: distill
+    student: h3
+    teacher: qwen25vl_7b_instruct
+    teacher_mode: frozen
+    student_privileged: false
+    teacher_privileged: false
+    note: "plain image+question teacher, no table"
+  E3:
+    name: "dynamic shared 3B H3, updating LoRA plus full base table"
+    role: distill
+    student: h3
+    teacher: shared_3b_h3
+    teacher_mode: dynamic
+    student_privileged: false
+    teacher_privileged: true
+    note: "teacher is the same evolving student (updating LoRA + full base table)"
+  E4:
+    name: "frozen 7B plus full base table"
+    role: distill
+    student: h3
+    teacher: qwen25vl_7b_instruct
+    teacher_mode: frozen
+    student_privileged: false
+    teacher_privileged: true
+    note: "same teacher as E2 with the full base table added"
+  E5:
+    name: "dynamic self plus relevant evidence"
+    role: distill
+    student: h3
+    teacher: shared_3b_h3
+    teacher_mode: dynamic
+    student_privileged: false
+    teacher_privileged: true
+    note: "evidence is retrieved from the base table, never the gold answer"
+  E6:
+    name: "dynamic self, evidence, and correct unevaluated arithmetic"
+    role: distill
+    student: h3
+    teacher: shared_3b_h3
+    teacher_mode: dynamic
+    student_privileged: false
+    teacher_privileged: true
+    note: "arithmetic expressions are shown unevaluated; no gold value is copied"
+  E7:
+    name: "frozen initial 3B H3 plus full base table"
+    role: distill
+    student: h3
+    teacher: initial_3b_h3
+    teacher_mode: frozen
+    student_privileged: false
+    teacher_privileged: true
+    note: "checkpoint-750 frozen as the teacher, full base table"
+
+invariants:
+  student_init: experiments/v3/sft_h3-a515c516aff0/checkpoints/checkpoint-750
+  student_base: /data/models/Qwen/Qwen2.5-VL-3B-Instruct
+  student_prompt: "image + question + the original output format contract"
+  privileged_information: "forbidden for every group; teachers only see what the student prompt shows"
+  objective: "reverse KL on aligned answer tokens, teacher no_grad, lambda=1 beta=1 sft_alpha=0"
+  decode: {temperature: 1.0, max_completion: 192, seed: 42}
+  optim: {lr: 0.000005, dtype: bfloat16, micro_batch: 1, grad_accum: 16, freeze_vision: true, lora: h3}

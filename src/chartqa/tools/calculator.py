@@ -77,8 +77,8 @@ def checked_evidence(completion):
 
 def t1(completion, question):
     evidence_text, _ = checked_evidence(completion)
-    calculation = field(completion, "calculation").strip()
-    if calculation.casefold() == "none":
+    calculation = (field(completion, "calculation") or "").strip()
+    if calculation.casefold() in ("", "none"):
         return {"status": "no_arithmetic", "completion": completion}
     expression, _ = parse_calculation(calculation)
     if expression is None or expression.op == "number":
